@@ -1,4 +1,6 @@
 node_modules/
 test-results/
 .work/
+coverage/
+playwright-report/
 *.zip
