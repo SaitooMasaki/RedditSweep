@@ -14,6 +14,7 @@ const {
   mockComment,
   setupRedditMocks,
   setExtensionStorage,
+  resetLicenseStorage,
   getExtensionStorage,
 } = require('./helpers/mock');
 
@@ -45,8 +46,8 @@ const today = () => {
 
 test.beforeEach(async () => {
   page = await context.newPage();
+  await resetLicenseStorage(context);
   await setExtensionStorage(context, {
-    isPro: false,
     dailyUsed: 0,
     dailyDate: today(),
     savedSession: undefined,

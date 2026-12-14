@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "RedditSweep - Bulk Delete Reddit History",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bulk delete your Reddit comments and posts. Free: 50/day. Pro: unlimited with filters.",
   "permissions": [
     "storage",
@@ -9,8 +9,7 @@
   ],
   "host_permissions": [
     "https://www.reddit.com/*",
-    "https://reddit.com/*",
-    "https://api.lemonsqueezy.com/*"
+    "https://reddit.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -21,7 +20,13 @@
         "https://www.reddit.com/*",
         "https://reddit.com/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "logger.js",
+        "licensing/license-client.classic.js",
+        "licensing/license-config.js",
+        "licensing/license.js",
+        "content.js"
+      ],
       "css": ["styles.css"],
       "run_at": "document_idle"
     }

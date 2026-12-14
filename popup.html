@@ -155,6 +155,23 @@
     .buy-link:hover { background: #e03d00; text-decoration: none; color: #fff; }
 
     #pro-section { display: none; }
+    .key-value { font-family: 'Courier New', monospace; font-size: 11px; }
+    .license-notice {
+      font-size: 11px;
+      color: #ffb86b;
+      background: #2d2015;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+    .buy-note {
+      font-size: 10px;
+      color: #818384;
+      margin-top: 6px;
+      text-align: center;
+      line-height: 1.4;
+    }
     #deactivate-btn {
       background: #343536;
       color: #ff6b6b;
@@ -192,20 +209,25 @@
         <button id="activate-btn">Activate</button>
       </div>
       <div id="license-msg"></div>
-      <a id="buy-link" href="https://saitoomasaki.lemonsqueezy.com/checkout/buy/f7a5c480-76ff-4de3-9e1a-49d88b99f232"
-         target="_blank" rel="noopener" class="buy-link">
-        Upgrade to Pro — ¥600
+      <div id="license-notice" class="license-notice" style="display:none"></div>
+      <a id="buy-link" href="#" target="_blank" rel="noopener" class="buy-link" style="display:none">
+        Upgrade to Pro
       </a>
+      <div class="buy-note">After purchase, your license key is shown on the checkout page and sent by email.</div>
     </div>
 
-    <!-- Pro: deactivate -->
+    <!-- Pro（またはキーが無効になった場合）: 解除 -->
     <div id="pro-section">
       <div class="row">
         <span class="row-label">Plan</span>
         <span class="row-value">Pro (Unlimited)</span>
       </div>
-      <button id="deactivate-btn">Deactivate License</button>
+      <div class="row">
+        <span class="row-label">Key</span>
+        <span id="pro-key" class="row-value key-value"></span>
+      </div>
     </div>
+    <button id="deactivate-btn" style="display:none">Deactivate License</button>
 
     <div class="divider"></div>
 
@@ -214,6 +236,10 @@
     </a>
   </div>
 
+  <script src="logger.js"></script>
+  <script src="licensing/license-client.classic.js"></script>
+  <script src="licensing/license-config.js"></script>
+  <script src="licensing/license.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

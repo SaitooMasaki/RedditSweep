@@ -129,19 +129,26 @@
     <header class="site-header">
       <div class="logo">🗑️ RedditSweep</div>
       <h1>Privacy Policy</h1>
-      <p class="last-updated">Last updated: May 28, 2026</p>
+      <p class="last-updated">Last updated: December 13, 2026</p>
     </header>
 
     <div class="highlight">
-      RedditSweep does not collect or transmit any personal data to external servers.
-      All processing happens locally inside your browser.
+      RedditSweep deletes your Reddit content entirely inside your browser and never sends your
+      Reddit data anywhere. The only data that leaves your browser is your Pro license key and a
+      random installation ID, used to check your Pro license.
     </div>
 
     <div class="section">
       <h2>1. Data Collection</h2>
       <p>
-        The Extension does not collect, transmit, or store any personal data on external servers.
-        All processing occurs locally within your browser.
+        The Extension does <strong>not</strong> collect your Reddit posts, comments, username,
+        browsing history, or any other personal data, and uses no analytics, advertising, or tracking.
+        All deletion processing occurs locally within your browser.
+      </p>
+      <p>
+        The only data that ever leaves your browser is your Pro license key and a random installation ID,
+        sent to our license server to check your Pro license (see section 5). If you do not buy Pro,
+        nothing is sent.
       </p>
     </div>
 
@@ -153,9 +160,10 @@
           and comments via Reddit's API.
         </li>
         <li>
-          <strong>Local browser storage (<code>chrome.storage.local</code>)</strong> — to save your
-          daily deletion count, last reset date, deletion progress, and license key status
-          on your device only. This data never leaves your device.
+          <strong>Local browser storage (<code>chrome.storage.local</code>)</strong> — to save, on your
+          device only, your daily deletion count, last reset date, deletion progress, and (if you activate Pro)
+          your license key, a random installation ID, and the result of the last license check
+          (whether Pro is active and when it was checked).
         </li>
       </ul>
     </div>
@@ -170,16 +178,34 @@
 
     <div class="section">
       <h2>4. Data Sharing</h2>
-      <p>We do not sell, trade, or share any data with third parties.</p>
+      <p>We do not sell, trade, or share any data with third parties. We use the following services only to sell and check Pro licenses:</p>
+      <ul>
+        <li>Stripe (Pro payments) — <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe's Privacy Policy</a></li>
+        <li>Cloudflare (hosting of the license server) — <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's Privacy Policy</a></li>
+      </ul>
     </div>
 
     <div class="section">
-      <h2>5. License Key</h2>
+      <h2>5. Pro Purchases and License Key</h2>
       <p>
-        If you purchase the Pro version, your license key is validated via the
-        <a href="https://lemonsqueezy.com" target="_blank" rel="noopener">Lemon Squeezy API</a>
-        and stored locally on your device. The only data transmitted during this process is
-        the license key itself, solely for the purpose of validation. No other data is sent.
+        RedditSweep Pro is a one-time purchase sold through
+        <a href="https://stripe.com" target="_blank" rel="noopener">Stripe</a> on a checkout page hosted by Stripe.
+        Stripe collects and processes your payment details and email address; we never see or store your card details.
+      </p>
+      <p>After checkout, our license server (hosted on Cloudflare Workers) issues your license key. It stores:</p>
+      <ul>
+        <li>Your license key, its status (active / inactive) and the product it belongs to.</li>
+        <li>The email address you used at checkout and the Stripe checkout session and customer IDs, so we can link
+          your key to your purchase (for example, to disable it if the purchase is refunded) and help you if you lose your key.</li>
+        <li>For each browser where you activate the key: a random installation ID, used to enforce the limit of 3 browsers per key.</li>
+      </ul>
+      <p>
+        When you activate Pro, and about once a day afterwards, the Extension sends your license key and installation ID
+        to the license server to check that the key is still valid. Your Reddit data is never sent to it.
+        If you previously bought Pro through Lemon Squeezy, your existing license key is moved to the same server
+        automatically (during the transition period the server may confirm the key with Lemon Squeezy), so you do not
+        have to re-enter it. License records are kept while your license exists and for as long as needed for
+        accounting and tax obligations.
       </p>
     </div>
 

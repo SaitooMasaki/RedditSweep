@@ -8,6 +8,10 @@
  *   T-FREE-02  投稿削除が無料版で選択不可
  *   T-PRO-01   ライセンス認証（成功）
  *   T-PRO-02   ライセンス認証（失敗）
+ *   T-PRO-03   保存済みのライセンスで Pro 表示
+ *   T-PRO-05   返金（valid:false）で開いているパネルも即 Free に戻る
+ *   T-PRO-06   別商品のキーを拒否
+ *   T-PRO-07   LS 時代のキーを自動移行
  *   T-UI-01    ミニマイズ
  *   T-UI-02    ×で閉じた後のSPA非復活 (S-3)
  *   T-UI-04    Pause/Resume ボタン切り替え
@@ -19,7 +23,10 @@ const path = require('path');
 const {
   setupRedditMocks,
   setupLicenseMocks,
+  proLicenseState,
+  getExtensionStorage,
   setExtensionStorage,
+  resetLicenseStorage,
 } = require('./helpers/mock');
 
 const EXTENSION_PATH = path.resolve(__dirname, '../../');
@@ -48,8 +55,8 @@ test.afterAll(async () => {
 test.beforeEach(async () => {
   page = await context.newPage();
   // ストレージをリセット（各テストを独立させる）
+  await resetLicenseStorage(context);
   await setExtensionStorage(context, {
-    isPro: false,
     dailyUsed: 0,
     dailyDate: (() => {
       const d = new Date();
@@ -175,6 +182,74 @@ test('T-PRO-02: 無効なキーで認証が失敗する', async () => {
 
   // 投稿削除は依然 disabled
   await expect(page.locator('input[name="rs-filter"][value="posts"]')).toBeDisabled();
+});
+
+// ─── T-PRO-03: 保存済みライセンス ────────────────────────────────────────────
+
+test('T-PRO-03: 保存済みの有効なライセンスで PRO 表示になる', async () => {
+  await setupRedditMocks(context);
+  await setExtensionStorage(context, proLicenseState());
+  await page.goto('https://www.reddit.com');
+  await expect(page.locator(PANEL)).toBeVisible({ timeout: 10_000 });
+
+  await expect(page.locator('#rs-badge')).toHaveText('PRO');
+  await expect(page.locator('input[name="rs-filter"][value="posts"]')).toBeEnabled();
+  await expect(page.locator('#rs-license-area')).not.toBeVisible();
+});
+
+// ─── T-PRO-05: 返金で Free に戻る ────────────────────────────────────────────
+
+test('T-PRO-05: 再検証で valid:false（返金）になると、開いているパネルも FREE に戻る', async () => {
+  await setupRedditMocks(context);
+  await setExtensionStorage(context, proLicenseState());
+  await page.goto('https://www.reddit.com');
+  await expect(page.locator('#rs-badge')).toHaveText('PRO', { timeout: 10_000 });
+
+  // 返金済み → license-api が valid:false を返す
+  await setupLicenseMocks(context, { valid: false });
+  const worker = context.serviceWorkers()[0];
+  // 24 時間後の再検証を待たずに、Service Worker で強制的に再検証する
+  await worker.evaluate(() => RedditSweepLicense.revalidateIfNeeded(true));
+
+  await expect(page.locator('#rs-badge')).toHaveText('FREE', { timeout: 8_000 });
+  await expect(page.locator('input[name="rs-filter"][value="posts"]')).toBeDisabled();
+  const stored = await getExtensionStorage(context, ['license_v2']);
+  expect(stored.license_v2.valid).toBe(false);
+  // キーは残す（popup で状態を見て解除できるように）
+  expect(stored.license_v2.key).toBe('RSWEEP-TEST');
+});
+
+// ─── T-PRO-06: 別商品のキー ──────────────────────────────────────────────────
+
+test('T-PRO-06: 別商品（例: AmazonSweep）のキーは拒否される', async () => {
+  await setupRedditMocks(context);
+  await setupLicenseMocks(context, { valid: true, product: 'amazonsweep' });
+  await page.goto('https://www.reddit.com');
+  await expect(page.locator(PANEL)).toBeVisible({ timeout: 10_000 });
+
+  await page.locator('#rs-license-input').fill('ASWEEP-0000-0000-0000-0000');
+  await page.locator('#rs-activate-btn').click();
+
+  await expect(page.locator('#rs-license-msg')).toContainText('different product', { timeout: 8_000 });
+  await expect(page.locator('#rs-badge')).toHaveText('FREE');
+});
+
+// ─── T-PRO-07: 旧 LS キーの自動移行 ──────────────────────────────────────────
+
+test('T-PRO-07: LS 時代の licenseKey / isPro はページを開くと自動で移行される', async () => {
+  await setupRedditMocks(context);
+  await setupLicenseMocks(context, { valid: true });
+  await setExtensionStorage(context, { licenseKey: 'LS-OLD-KEY-0001', isPro: true, instanceId: 'old-local-uuid' });
+  await page.goto('https://www.reddit.com');
+  await expect(page.locator('#rs-badge')).toHaveText('PRO', { timeout: 10_000 });
+
+  await expect.poll(async () => {
+    const s = await getExtensionStorage(context, ['license_v2', 'licenseKey', 'isPro']);
+    return {
+      migrated: !!s.license_v2 && s.license_v2.valid === true && !s.license_v2.migration,
+      legacyLeft: s.licenseKey !== undefined || s.isPro !== undefined,
+    };
+  }, { timeout: 8_000 }).toEqual({ migrated: true, legacyLeft: false });
 });
 
 // ─── T-UI-01: ミニマイズ ─────────────────────────────────────────────────────

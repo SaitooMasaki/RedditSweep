@@ -16,6 +16,7 @@ const {
   mockComment,
   setupRedditMocks,
   setExtensionStorage,
+  resetLicenseStorage,
   getExtensionStorage,
 } = require('./helpers/mock');
 
@@ -46,7 +47,8 @@ test.beforeEach(async () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   })();
-  await setExtensionStorage(context, { isPro: false, dailyUsed: 0, dailyDate: today });
+  await resetLicenseStorage(context);
+  await setExtensionStorage(context, { dailyUsed: 0, dailyDate: today });
 });
 
 test.afterEach(async () => {
@@ -134,7 +136,9 @@ test('T-FREE-03: dailyUsed=49 の状態で1件削除後に上限 CTA が表示�
 
   // 購入リンクが表示されていることを確認
   await expect(page.locator('.rs-upgrade-btn')).toBeVisible();
-  await expect(page.locator('.rs-upgrade-btn')).toContainText('¥600');
+  await expect(page.locator('.rs-upgrade-btn')).toContainText('$4.99');
+  // 購入リンクは Stripe の決済リンク
+  await expect(page.locator('.rs-upgrade-btn')).toHaveAttribute('href', /^https:\/\/buy\.stripe\.com\//);
 });
 
 // ─── T-DEL-01: 削除間隔の確認 ───────────────────────────────────────────────

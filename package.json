@@ -1,9 +1,11 @@
 {
   "name": "redditsweep",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Bulk delete Reddit history - Chrome Extension",
   "scripts": {
-    "test": "jest",
+    "test": "jest && node --test tests/license.test.js",
+    "build": "node scripts/build-zip.js",
+    "build:sandbox": "node scripts/build-zip.js --allow-sandbox",
     "test:unit": "jest tests/unit",
     "test:e2e": "playwright test",
     "test:watch": "jest --watch tests/unit",

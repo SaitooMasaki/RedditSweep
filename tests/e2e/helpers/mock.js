@@ -137,40 +137,51 @@ async function setupRedditMocks(context, options = {}) {
 }
 
 /**
- * LemonSqueezy ライセンス API をモック設定する
+ * license-api（Stripe 版ライセンス）のレスポンスを作る
  */
-async function setupLicenseMocks(context, { valid = true } = {}) {
-  await context.route('**/api.lemonsqueezy.com/v1/licenses/activate', route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        valid
-          ? { activated: true, license_key: { status: 'active' } }
-          : { activated: false, error: 'License not found.' }
-      ),
-    })
-  );
+function licenseBody(action, { valid = true, product = 'redditsweep' } = {}) {
+  const ok = {
+    error: null,
+    license_key: { key: 'RSWEEP-TEST', status: 'active', activation_limit: 3, activation_usage: 1, created_at: null, expires_at: null },
+    instance: { id: 'inst-e2e', name: 'redditsweep-e2e', created_at: new Date().toISOString() },
+    meta: { product, product_name: 'RedditSweep', plan: 'pro', type: 'lifetime', customer_email: null, source: 'stripe' },
+  };
+  if (action === 'deactivate') return { deactivated: true, error: null };
+  if (!valid) {
+    return action === 'activate'
+      ? { activated: false, error: 'license_key_not_found', license_key: null, instance: null, meta: null }
+      : { valid: false, error: 'license_key_not_found', license_key: null, instance: null, meta: null };
+  }
+  return action === 'activate' ? { activated: true, ...ok } : { valid: true, ...ok };
+}
 
-  await context.route('**/api.lemonsqueezy.com/v1/licenses/validate', route =>
+/**
+ * license-api（sandbox / 本番）のライセンス API をモック設定する
+ * 通信は Service Worker / popup から行われるため、context 単位でルーティングする。
+ */
+async function setupLicenseMocks(context, { valid = true, product = 'redditsweep' } = {}) {
+  await context.route(/license-api(-sandbox)?\.m-masaki-sm\.workers\.dev\/v1\/licenses\/(activate|validate|deactivate)/, route => {
+    const action = route.request().url().split('/').pop();
     route.fulfill({
-      status: 200,
+      status: valid || action === 'deactivate' ? 200 : 404,
       contentType: 'application/json',
-      body: JSON.stringify(
-        valid
-          ? { valid: true }
-          : { valid: false, error: 'Invalid license key.' }
-      ),
-    })
-  );
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify(licenseBody(action, { valid, product })),
+    });
+  });
+}
 
-  await context.route('**/api.lemonsqueezy.com/v1/licenses/deactivate', route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({}),
-    })
-  );
+/**
+ * Pro 状態（license_v2）を直接保存する。last_success_at を今にして 24h 再検証を走らせない
+ */
+function proLicenseState(key = 'RSWEEP-TEST') {
+  const now = Date.now();
+  return {
+    license_v2: {
+      key, instance_id: 'inst-e2e', valid: true, checked_at: now, last_success_at: now,
+      plan: 'pro', type: 'lifetime', status: 'active', error: null, migration: null,
+    },
+  };
 }
 
 /**
@@ -186,6 +197,20 @@ async function setExtensionStorage(context, data) {
 
   if (worker) {
     await worker.evaluate((d) => chrome.storage.local.set(d), data);
+  }
+}
+
+/**
+ * ライセンスの保存値（新形式 license_v2 と LS 時代の旧キー）を消して Free に戻す
+ */
+async function resetLicenseStorage(context) {
+  const workers = context.serviceWorkers();
+  let worker = workers[0];
+  if (!worker) {
+    worker = await context.waitForEvent('serviceworker', { timeout: 5_000 }).catch(() => null);
+  }
+  if (worker) {
+    await worker.evaluate(() => chrome.storage.local.remove(['license_v2', 'licenseKey', 'isPro', 'instanceId']));
   }
 }
 
@@ -217,6 +242,8 @@ module.exports = {
   ME_LOGGED_OUT,
   setupRedditMocks,
   setupLicenseMocks,
+  proLicenseState,
   setExtensionStorage,
   getExtensionStorage,
+  resetLicenseStorage,
 };

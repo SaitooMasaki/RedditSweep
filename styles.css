@@ -329,6 +329,13 @@
   color: #fff;
 }
 
+.rs-upgrade-note {
+  font-size: 11px;
+  color: #818384;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
 /* ─── Action buttons ─────────────────────────────────────────────────────── */
 
 .rs-actions {

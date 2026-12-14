@@ -3,12 +3,17 @@
 // ─── Config ───────────────────────────────────────────────────────────────────
 const CFG = {
   FREE_LIMIT: 50,
-  PURCHASE_URL: 'https://saitoomasaki.lemonsqueezy.com/checkout/buy/f7a5c480-76ff-4de3-9e1a-49d88b99f232',
   MIN_DELAY_MS: 2_000,
   MAX_DELAY_MS: 3_000,
   RATE_LIMIT_WAIT_MS: 60_000,
   PANEL_ID: 'rs-panel',
 };
+
+// ライセンス判定は licensing/license.js（license-api + Stripe）に任せる。
+// content script は通信せず、保存済みの状態の読み取りと変更の監視だけを行い、
+// キーの有効化と再検証は Service Worker にメッセージで頼む。
+const logger = globalThis.RedditSweepLogger || console;
+const License = globalThis.RedditSweepLicense || null;
 
 // ─── Runtime state ────────────────────────────────────────────────────────────
 let running = false;
@@ -41,10 +46,10 @@ const $ = sel => document.querySelector(sel);
 // ─── Storage helpers ──────────────────────────────────────────────────────────
 async function loadStorage() {
   const data = await chrome.storage.local.get([
-    'isPro', 'dailyUsed', 'dailyDate', 'savedSession',
+    'dailyUsed', 'dailyDate', 'savedSession',
   ]);
 
-  isPro = !!data.isPro;
+  isPro = await getProStatus();
 
   if (data.dailyDate !== todayStr()) {
     dailyUsed = 0;
@@ -55,6 +60,51 @@ async function loadStorage() {
 
   return data;
 }
+
+// ─── License ──────────────────────────────────────────────────────────────────
+/** 保存済みのライセンス状態から Pro かどうかを返す（通信しない） */
+async function getProStatus() {
+  if (!License) {
+    logger.error('ライセンスモジュールが読み込まれていません');
+    return false;
+  }
+  try {
+    const status = await License.getStatus();
+    return status.isPro === true;
+  } catch (err) {
+    logger.error('ライセンス状態の読み込みに失敗しました', err);
+    return false;
+  }
+}
+
+/** 24 時間ごとの再検証（旧キーの移行を含む）を Service Worker に頼む。結果は onChange で届く */
+function requestRevalidate() {
+  try {
+    chrome.runtime.sendMessage({ type: 'RS_LICENSE_REVALIDATE' }).catch((err) => {
+      // Service Worker が応答しなくても動作は続ける（保存済みの状態で判定する）
+      logger.warn('ライセンスの再検証を依頼できませんでした', err);
+    });
+  } catch (err) {
+    logger.warn('ライセンスの再検証を依頼できませんでした', err);
+  }
+}
+
+function getCheckoutUrl() {
+  try {
+    return (License && License.getCheckoutUrl('pro')) || '';
+  } catch (err) {
+    logger.error('購入 URL を取得できませんでした', err);
+    return '';
+  }
+}
+
+function getPriceLabel() {
+  return (License && License.getPriceLabel && License.getPriceLabel()) || '';
+}
+
+const escapeHtml = (str) => String(str).replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
 
 async function incDailyCount() {
   dailyUsed += 1;
@@ -388,9 +438,10 @@ function buildPanelHTML() {
       <div class="rs-limit-text">
         Today's free limit (${CFG.FREE_LIMIT}) used. <strong id="rs-items-left">0</strong> items remaining.
       </div>
-      <a href="${CFG.PURCHASE_URL}" target="_blank" rel="noopener" class="rs-upgrade-btn">
-        ¥600で無制限に →
+      ${getCheckoutUrl() ? `<a href="${escapeHtml(getCheckoutUrl())}" target="_blank" rel="noopener" class="rs-upgrade-btn">
+        Go unlimited${getPriceLabel() ? ` — ${escapeHtml(getPriceLabel())}` : ''} →
       </a>
+      <div class="rs-upgrade-note">After purchase, paste your license key below (or in the RedditSweep toolbar icon).</div>` : ''}
     </div>
 
     <!-- Action buttons -->
@@ -512,15 +563,18 @@ async function onActivate() {
   $('#rs-license-msg').textContent = '';
 
   try {
-    const result = await chrome.runtime.sendMessage({ action: 'validateLicense', key });
-    if (result.ok) {
+    // 通信は Service Worker が行う（結果の保存は onChange でも届く）
+    const result = await chrome.runtime.sendMessage({ type: 'RS_LICENSE_ACTIVATE', key });
+    if (result && result.activated) {
       isPro = true;
+      $('#rs-license-input').value = '';
       showLicenseMsg('✓ Pro activated! All limits removed.', 'success');
       refreshUIForProStatus();
     } else {
-      showLicenseMsg(`✗ ${result.error || 'Invalid key'}`, 'error');
+      showLicenseMsg(`✗ ${(result && result.error) || 'Invalid license key.'}`, 'error');
     }
-  } catch (e) {
+  } catch (err) {
+    logger.error('ライセンスの有効化を依頼できませんでした', err);
     showLicenseMsg('✗ Could not connect. Try again.', 'error');
   }
 
@@ -647,6 +701,8 @@ function injectPanel() {
 async function init() {
   if (document.getElementById(CFG.PANEL_ID)) return;
 
+  requestRevalidate();
+
   const data = await loadStorage();
   injectPanel();
 
@@ -667,6 +723,15 @@ async function init() {
       }
     }
   }).observe(document.documentElement, { childList: true, subtree: true });
+}
+
+// ライセンス状態の変化（popup / パネルでの有効化・解除、Service Worker での再検証・返金の反映）
+if (License) {
+  License.onChange((status) => {
+    isPro = status.isPro === true;
+    refreshUIForProStatus();
+    updateProgress();
+  });
 }
 
 // B-2: popup.js からの getStatus リクエストに応答する
