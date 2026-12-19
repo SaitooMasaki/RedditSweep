@@ -6,7 +6,7 @@
 // 通常スクリプト（content script / popup の <script> / Service Worker の importScripts）として読み込む。
 
 (function () {
-  const LICENSE_ENV = 'sandbox';
+  const LICENSE_ENV = 'production';
 
   const ENVIRONMENTS = {
     sandbox: {
