@@ -32,7 +32,7 @@ Reddit has no "delete all" button, and removing old comments one by one takes fo
   – Date range filter
   – Overwrite text before deleting
 
-Buy Pro from the "Upgrade to Pro" button in the RedditSweep toolbar icon (or from the panel when you reach the daily limit). Payment is handled securely by Stripe. After checkout you will see your license key (it is also emailed to you); paste it into "License Key" in the RedditSweep toolbar icon or in the panel's "Have a license key?" field and click "Activate". One key works in up to 3 browsers.
+Buy Pro from the "Upgrade to Pro" button in the RedditSweep toolbar icon (or from the panel when you reach the daily limit). Payment is handled securely by Stripe. After checkout you will see your license key on screen — please save it, as it is not sent by email. Paste it into "License Key" in the RedditSweep toolbar icon or in the panel's "Have a license key?" field and click "Activate". One key works in up to 3 browsers.
 
 Already bought Pro through our previous store (Lemon Squeezy)? Your license keeps working — it is moved over automatically.
 
